@@ -10,7 +10,7 @@ type Sale struct {
 
 type Report struct {
 	RevenueKopecks    int64            //общ. выручка
-	UnitsSold         int              //скок продано
+	UnitsSold         int              //сколько продано
 	RevenueByCategory map[string]int64 //выручка по категориям
 	TopProduct        string           //хит продаж
 	InvalidSales      int              //кол-во невалидных
@@ -20,7 +20,6 @@ func AnalyzeSales(sales []Sale) Report {
 	report := Report{RevenueByCategory: make(map[string]int64)}
 
 	unitsByProduct := make(map[string]int)
-	topUnits := -1
 	for _, sale := range sales {
 		if sale.Cancelled {
 			continue
@@ -31,21 +30,22 @@ func AnalyzeSales(sales []Sale) Report {
 			report.InvalidSales++
 			continue
 		}
-
-		revenue := int64(sale.Quantity) * sale.UnitPriceKopecks
-
+		quantity := sale.Quantity
+		revenue := int64(quantity) * sale.UnitPriceKopecks
+		
 		report.RevenueKopecks += revenue
-		report.UnitsSold += sale.Quantity
+		report.UnitsSold += quantity
 
 		report.RevenueByCategory[sale.Category] += revenue
-		unitsByProduct[sale.Product] += sale.Quantity
+		unitsByProduct[sale.Product] += quantity
+	}
+	topUnits := -1
 
-		currentUnits := unitsByProduct[sale.Product]
-		if topUnits < currentUnits || (topUnits == currentUnits && sale.Product < report.TopProduct) {
-			report.TopProduct = sale.Product
-			topUnits = currentUnits
+	for product, units := range unitsByProduct {
+		if units > topUnits || (units == topUnits && product < report.TopProduct) {
+			report.TopProduct = product
+			topUnits = units
 		}
-
 	}
 	return report
 }
