@@ -32,7 +32,7 @@ func AnalyzeSales(sales []Sale) Report {
 		}
 		quantity := sale.Quantity
 		revenue := int64(quantity) * sale.UnitPriceKopecks
-		
+
 		report.RevenueKopecks += revenue
 		report.UnitsSold += quantity
 

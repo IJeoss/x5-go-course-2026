@@ -31,14 +31,14 @@ func longestPrefix(words []string) string {
 
 // pairIndices возвращает индексы двух разных элементов по возрастанию.
 func pairIndices(input PairInput) [2]int {
-	seen := make(map[int]int, len(input.Nums))
+	complementToIndex := make(map[int]int, len(input.Nums))
 
-	for i, a_value := range input.Nums {
-		seen[input.Target-a_value] = i
+	for i, num := range input.Nums {
+		complementToIndex[input.Target-num] = i
 	}
 
-	for j, b_value := range input.Nums {
-		if i, ok := seen[b_value]; ok && i != j {
+	for j, num := range input.Nums {
+		if i, ok := complementToIndex[num]; ok && i != j {
 			if i < j {
 				return [2]int{i, j}
 			}
