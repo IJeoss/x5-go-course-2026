@@ -34,16 +34,11 @@ func pairIndices(input PairInput) [2]int {
 	complementToIndex := make(map[int]int, len(input.Nums))
 
 	for i, num := range input.Nums {
-		complementToIndex[input.Target-num] = i
-	}
-
-	for j, num := range input.Nums {
-		if i, ok := complementToIndex[num]; ok && i != j {
-			if i < j {
-				return [2]int{i, j}
-			}
-			return [2]int{j, i}
+		if j, ok := complementToIndex[num]; ok {
+			return [2]int{i, j}
 		}
+
+		complementToIndex[input.Target-num] = i
 	}
 	return [2]int{}
 }
