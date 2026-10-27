@@ -69,10 +69,10 @@ func (e *SendError) Error() string {
 }
 
 func (n *EmailNotifier) Send(message string) error {
-	if message==""{
+	if message == "" {
 		return ErrEmptyMessage
 	}
-	if n.Address==""{
+	if n.Address == "" {
 		return &SendError{n.Name(), "не задан адрес"}
 	}
 	n.Messages = append(n.Messages, n.Label(message))
@@ -80,10 +80,10 @@ func (n *EmailNotifier) Send(message string) error {
 }
 
 func (n *PushNotifier) Send(message string) error {
-	if message==""{
+	if message == "" {
 		return ErrEmptyMessage
 	}
-	if n.DeviceID==""{
+	if n.DeviceID == "" {
 		return &SendError{n.Name(), "не задан device id"}
 	}
 	n.Messages = append(n.Messages, n.Label(message))
@@ -100,9 +100,9 @@ func Dispatch(all []Notifier, message string) error {
 }
 
 func SafeSend(n Notifier, message string) (err error) {
-	defer func(){
-		if r:=recover(); r!=nil{
-			err=fmt.Errorf("%w: %v", ErrNotifierPanic, r)
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%w: %v", ErrNotifierPanic, r)
 		}
 	}()
 	return n.Send(message)
@@ -111,9 +111,9 @@ func SafeSend(n Notifier, message string) (err error) {
 func SafeDispatch(all []Notifier, message string) []error {
 	var errs []error
 
-	for _, n:=range all{
-		if err:=SafeSend(n,message); err!=nil{
-			errs=append(errs, fmt.Errorf("канал %s: %w", channelName(n), err))
+	for _, n := range all {
+		if err := SafeSend(n, message); err != nil {
+			errs = append(errs, fmt.Errorf("канал %s: %w", channelName(n), err))
 		}
 	}
 	return errs
