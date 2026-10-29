@@ -14,7 +14,7 @@ func main() {
 	orders := service.NewService(repo)
 	orderHandler := handler.NewHandler(orders)
 
-	address:=config.HTTPAddr()
+	address := config.HTTPAddr()
 	order, err := orderHandler.Create("Покупатель")
 	if err != nil {
 		fmt.Println("ошибка:", err)

@@ -2,7 +2,7 @@ package handler
 
 import "example.com/orders/internal/model"
 
-type OrderCreator interface{
+type OrderCreator interface {
 	Create(customer string) (model.Order, error)
 }
 
