@@ -1,4 +1,4 @@
-package practice
+package notifier
 
 import (
 	"errors"
@@ -176,7 +176,7 @@ func TestStep2Dispatch(t *testing.T) {
 	t.Run("only_send_method", func(t *testing.T) {
 		root := errors.New("причина")
 		err := Dispatch([]Notifier{unnamed{result: root}}, "hello")
-		if err == nil || !errors.Is(err, root) || !strings.Contains(err.Error(), "practice.unnamed") {
+		if err == nil || !errors.Is(err, root) || !strings.Contains(err.Error(), "notifier.unnamed") {
 			t.Fatalf("канал без Name тоже должен работать: %v", err)
 		}
 	})

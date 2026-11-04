@@ -1,4 +1,4 @@
-package practice
+package notifier
 
 import (
 	"errors"
