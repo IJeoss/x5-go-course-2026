@@ -1,3 +1,7 @@
+// @title Orders API
+// @version 1.0
+// @description Сервис заказов с хранением
+// @BasePath /
 package main
 
 import (

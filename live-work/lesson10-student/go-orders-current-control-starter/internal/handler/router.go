@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"strconv"
 
+	_ "example.com/order-service/docs"
 	"example.com/order-service/internal/order"
 	"github.com/go-chi/chi/v5"
+	httpSwagger "github.com/swaggo/http-swagger"
 )
 
 type OrderService interface {
@@ -40,10 +42,17 @@ func NewRouter(service OrderService, logger *slog.Logger) http.Handler {
 		r.Patch("/{id}/status", h.updateStatus)
 		r.Get("/{id}/history", h.history)
 	})
+	router.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("/swagger/doc.json")))
 
 	return router
 }
 
+// health godoc
+// @Summary Проверить доступность сервиса
+// @Tags health
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Router /health [get]
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -56,6 +65,18 @@ func (h *Handler) notImplemented(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
+// create godoc
+// @Summary Создать заказ
+// @Description Создает заказ со статусом 'new' и первой записью в истории
+// @Tags orders
+// @Accept json
+// @Produce json
+// @Param order body order.CreateOrderInput true "Позиции заказа"
+// @Success 201 {object} order.Order
+// @Header 201 {string} Location "Адрес созданного заказа"
+// @Failure 400 {object} errorResponse
+// @Failure 500 {object} errorResponse
+// @Router /api/v1/orders [post]
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var input order.CreateOrderInput
 	if !readJSON(w, r, &input) {
@@ -72,6 +93,13 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, value)
 }
 
+// list godoc
+// @Summary Получить список заказов
+// @Tags orders
+// @Produce json
+// @Success 200 {array} order.Order
+// @Failure 500 {object} errorResponse
+// @Router /api/v1/orders [get]
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	values, err := h.service.List(r.Context())
 	if err != nil {
@@ -81,6 +109,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, values)
 }
 
+// getByID godoc
+// @Summary Получить заказ по ID
+// @Tags orders
+// @Produce json
+// @Param id path int64 true "ID заказа" minimum(1)
+// @Success 200 {object} order.Order
+// @Failure 400 {object} errorResponse
+// @Failure 404 {object} errorResponse
+// @Failure 500 {object} errorResponse
+// @Router /api/v1/orders/{id} [get]
 func (h *Handler) getByID(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
@@ -94,6 +132,20 @@ func (h *Handler) getByID(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, value)
 }
 
+// updateStatus godoc
+// @Summary Изменить статус заказа
+// @Description Допустимые переходы: new -> processing/cancelled, processing -> completed/cancelled
+// @Tags orders
+// @Accept json
+// @Produce json
+// @Param id path int64 true "ID заказа" minimum(1)
+// @Param status body order.UpdateStatusInput true "Новый статус"
+// @Success 200 {object} order.Order
+// @Failure 400 {object} errorResponse
+// @Failure 404 {object} errorResponse
+// @Failure 409 {object} errorResponse
+// @Failure 500 {object} errorResponse
+// @Router /api/v1/orders/{id}/status [patch]
 func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
@@ -113,6 +165,17 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, value)
 }
 
+// history godoc
+// @Summary Получить историю статусов заказа
+// @Description История включает первоначальный статус new
+// @Tags orders
+// @Produce json
+// @Param id path int64 true "ID заказа" minimum(1)
+// @Success 200 {array} order.StatusChange
+// @Failure 400 {object} errorResponse
+// @Failure 404 {object} errorResponse
+// @Failure 500 {object} errorResponse
+// @Router /api/v1/orders/{id}/history [get]
 func (h *Handler) history(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
