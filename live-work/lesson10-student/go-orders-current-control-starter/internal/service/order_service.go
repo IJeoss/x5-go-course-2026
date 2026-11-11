@@ -29,7 +29,7 @@ func (s *OrderService) Create(ctx context.Context, input order.CreateOrderInput)
 			return order.Order{}, fmt.Errorf("%w: invalid item", order.ErrInvalidOrder)
 		}
 
-		//не понимаб до конца: идиоматично ли прописывать макс инт64 как 2^63-1 [0b1<<63-1]
+		//идиоматично ли прописывать макс инт64 как 2^63-1 [0b1<<63-1]
 		if item.Price > math.MaxInt64/int64(item.Quantity) {
 			return order.Order{}, fmt.Errorf("%w: total price overflow", order.ErrInvalidOrder)
 		}

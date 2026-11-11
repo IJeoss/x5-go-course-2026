@@ -57,14 +57,6 @@ func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (h *Handler) notImplemented(w http.ResponseWriter, _ *http.Request) {
-	// TODO: replace this placeholder with separate handlers for every endpoint.
-	writeJSON(w, http.StatusNotImplemented, errorResponse{
-		Error: "endpoint is not implemented",
-		Code:  "NOT_IMPLEMENTED",
-	})
-}
-
 // create godoc
 // @Summary Создать заказ
 // @Description Создает заказ со статусом 'new' и первой записью в истории

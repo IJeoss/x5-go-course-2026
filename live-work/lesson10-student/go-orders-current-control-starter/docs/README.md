@@ -1,11 +1,22 @@
 # Swagger
 
-Сгенерированные файлы Swagger должны появиться в этой директории.
+api-документация генерируется через swaggo
 
-Необходимо:
+генерация:
 
-1. Добавить swaggo-аннотации к точке входа и каждому обязательному обработчику.
-2. Выполнить `swag init -g cmd/api/main.go -o docs`.
-3. Подключить Swagger UI к HTTP-серверу.
+```bash
+go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs --parseInternal
+```
 
-Сгенерированные файлы исключены из стартового шаблона через `.gitignore`. При сдаче студент должен удалить соответствующие строки из `.gitignore` либо принудительно добавить документацию в Git.
+результат:
+- `docs.go`
+- `swagger.json`
+- `swagger.yaml`
+
+после запуска сервера swagger доступен по адресу:
+
+`http://localhost:8080/swagger/index.html`
+
+json-спецификация:
+
+`http://localhost:8080/swagger/doc.json`
