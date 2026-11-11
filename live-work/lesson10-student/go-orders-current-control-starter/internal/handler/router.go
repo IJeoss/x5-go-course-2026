@@ -3,8 +3,11 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"example.com/order-service/internal/order"
 	"github.com/go-chi/chi/v5"
@@ -31,11 +34,11 @@ func NewRouter(service OrderService, logger *slog.Logger) http.Handler {
 
 	router.Get("/health", h.health)
 	router.Route("/api/v1/orders", func(r chi.Router) {
-		r.Post("/", h.notImplemented)
-		r.Get("/", h.notImplemented)
-		r.Get("/{id}", h.notImplemented)
-		r.Patch("/{id}/status", h.notImplemented)
-		r.Get("/{id}/history", h.notImplemented)
+		r.Post("/", h.create)
+		r.Get("/", h.list)
+		r.Get("/{id}", h.getByID)
+		r.Patch("/{id}/status", h.updateStatus)
+		r.Get("/{id}/history", h.history)
 	})
 
 	return router
@@ -51,6 +54,122 @@ func (h *Handler) notImplemented(w http.ResponseWriter, _ *http.Request) {
 		Error: "endpoint is not implemented",
 		Code:  "NOT_IMPLEMENTED",
 	})
+}
+
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	var input order.CreateOrderInput
+	if !readJSON(w, r, &input) {
+		return
+	}
+
+	value, err := h.service.Create(r.Context(), input)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+
+	w.Header().Set("Location", "/api/v1/orders/"+strconv.FormatInt(value.ID, 10))
+	writeJSON(w, http.StatusCreated, value)
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	values, err := h.service.List(r.Context())
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, values)
+}
+
+func (h *Handler) getByID(w http.ResponseWriter, r *http.Request) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+	value, err := h.service.GetByID(r.Context(), id)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, value)
+}
+
+func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+
+	var input order.UpdateStatusInput
+	if !readJSON(w, r, &input) {
+		return
+	}
+
+	value, err := h.service.UpdateStatus(r.Context(), id, input.Status)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, value)
+}
+
+func (h *Handler) history(w http.ResponseWriter, r *http.Request) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+
+	changes, err := h.service.History(r.Context(), id)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, changes)
+}
+
+func readID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid order id", Code: "INVALID_ID"})
+		return 0, false
+	}
+	return id, true
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(target); err != nil {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "invalid JSON", Code: "INVALID_JSON"})
+		return false
+	}
+
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "expected one JSON object", Code: "INVALID_JSON"})
+		return false
+	}
+	return true
+}
+
+func (h *Handler) handleError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, order.ErrInvalidOrder):
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: err.Error(), Code: "INVALID_ORDER"})
+
+	case errors.Is(err, order.ErrInvalidStatus):
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: err.Error(), Code: "INVALID_STATUS"})
+
+	case errors.Is(err, order.ErrOrderNotFound):
+		writeJSON(w, http.StatusNotFound, errorResponse{Error: "order not found", Code: "ORDER_NOT_FOUND"})
+
+	case errors.Is(err, order.ErrInvalidStatusTransition):
+		writeJSON(w, http.StatusConflict, errorResponse{Error: "status transition is not allowed", Code: "INVALID_STATUS_TRANSITION"})
+
+	default:
+		h.logger.Error("unexpected order error", slog.String("error", err.Error()))
+		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error", Code: "INTERNAL_ERROR"})
+	}
 }
 
 type errorResponse struct {
