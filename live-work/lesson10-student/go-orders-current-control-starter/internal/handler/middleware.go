@@ -3,15 +3,62 @@ package handler
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
+	"time"
 )
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(status int) {
+	if w.status != 0 {
+		return
+	}
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusWriter) Write(data []byte) (int, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(data)
+}
 
 func requestLoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// TODO: capture status code and duration, generate request_id,
-			// and write method, path, status, duration and request_id to slog.
+			start := time.Now()
+			requestID := strconv.FormatInt(start.UnixNano(), 10)
+			w.Header().Set("X-Request-ID", requestID)
+
 			logger.Debug("request received", slog.String("method", r.Method), slog.String("path", r.URL.Path))
-			next.ServeHTTP(w, r)
+
+			out := &statusWriter{ResponseWriter: w}
+			finished := false
+
+			defer func() {
+				status := out.status
+				if status == 0 {
+					status = http.StatusOK
+					if !finished {
+						status = http.StatusInternalServerError
+					}
+				}
+
+				logger.Info("request completed",
+					slog.String("method", r.Method),
+					slog.String("path", r.URL.Path),
+					slog.Int("status", status),
+					slog.Duration("duration", time.Since(start)),
+					slog.String("request_id", requestID),
+				)
+			}()
+
+			next.ServeHTTP(out, r)
+			finished = true
 		})
 	}
 }
@@ -19,7 +66,16 @@ func requestLoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handl
 func recoveryMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// TODO: recover from panic, log the incident and return a safe JSON 500 response.
+			defer func() {
+				if value := recover(); value != nil {
+					logger.Error("request panic", slog.Any("panic", value))
+					writeJSON(w, http.StatusInternalServerError, errorResponse{
+						Error: "internal server error",
+						Code:  "INTERNAL_ERROR",
+					})
+				}
+			}()
+
 			next.ServeHTTP(w, r)
 		})
 	}
