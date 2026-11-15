@@ -11,10 +11,10 @@ type BaseTariff struct {
 }
 
 func (b BaseTariff) validate(weightGrams, distanceKM int) error {
-	if weightGrams < 0 {
+	if weightGrams <= 0 {
 		return ErrInvalidWeight
 	}
-	if distanceKM < 0 {
+	if distanceKM <= 0 {
 		return ErrInvalidDistance
 	}
 	if distanceKM > b.MaxDistanceKM {
@@ -27,7 +27,7 @@ func billableKilograms(weightGrams int) int64 {
 	if weightGrams <= 0 {
 		return 0
 	}
-	return int64((weightGrams + 999) / 1000) //окр. вверх
+	return int64((weightGrams-1)/1000 + 1) //окр. вверх (избегая ovf)
 }
 
 type Courier struct {
@@ -56,8 +56,10 @@ func NewPickup() Pickup {
 }
 
 func (t Pickup) Price(weightGrams, distanceKM int) (int64, error) {
-
-	return 0, nil
+	if err := t.validate(weightGrams, distanceKM); err != nil {
+		return 0, err
+	}
+	return t.BasePriceKopecks + int64(distanceKM)*t.PerKMKopecks + billableKilograms(weightGrams)*t.PerKGKopecks, nil
 }
 
 type Express struct {
@@ -70,8 +72,10 @@ func NewExpress() Express {
 }
 
 func (t Express) Price(weightGrams, distanceKM int) (int64, error) {
-	// TODO: реализуйте формулу тарифа.
-	return 0, nil
+	if err := t.validate(weightGrams, distanceKM); err != nil {
+		return 0, err
+	}
+	return t.BasePriceKopecks + int64(distanceKM)*t.PerKMKopecks + billableKilograms(weightGrams)*t.PerKGKopecks, nil
 }
 
 var (
