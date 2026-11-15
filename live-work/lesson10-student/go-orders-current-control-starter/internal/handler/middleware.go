@@ -68,7 +68,10 @@ func recoveryMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
 				if value := recover(); value != nil {
-					logger.Error("request panic", slog.Any("panic", value))
+					logger.Error("request panic",
+						slog.Any("panic", value),
+						slog.String("request_id", w.Header().Get("X-Request-ID")),
+					)
 					writeJSON(w, http.StatusInternalServerError, errorResponse{
 						Error: "internal server error",
 						Code:  "INTERNAL_ERROR",
