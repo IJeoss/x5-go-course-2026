@@ -17,7 +17,6 @@ const docTemplate = `{
     "paths": {
         "/orders": {
             "get": {
-                "description": "Возвращает страницу заказов по возрастанию id. Фильтр применяется ко всему списку до пагинации. Пустая страница возвращается как []. Новые заказы имеют статус new, поэтому status=cancelled возвращает пустой массив до первой отмены. Явные пустые, повторные и неизвестные query-параметры запрещены. limit и offset допускают только десятичные цифры в диапазоне int.",
                 "produces": [
                     "application/json"
                 ],
@@ -39,18 +38,8 @@ const docTemplate = `{
                         "minimum": 0,
                         "type": "integer",
                         "default": 0,
-                        "description": "Количество пропускаемых заказов",
+                        "description": "Смещение",
                         "name": "offset",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "new",
-                            "cancelled"
-                        ],
-                        "type": "string",
-                        "description": "Фильтр по статусу",
-                        "name": "status",
                         "in": "query"
                     }
                 ],
@@ -60,20 +49,20 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.OrderResponse"
+                                "$ref": "#/definitions/httpapi.OrderResponse"
                             }
                         }
                     },
                     "400": {
-                        "description": "INVALID_QUERY",
+                        "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "INTERNAL_ERROR",
+                        "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     }
                 }
@@ -96,7 +85,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.CreateOrderRequest"
+                            "$ref": "#/definitions/httpapi.CreateOrderRequest"
                         }
                     }
                 ],
@@ -104,7 +93,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.OrderResponse"
+                            "$ref": "#/definitions/httpapi.OrderResponse"
                         },
                         "headers": {
                             "Location": {
@@ -116,25 +105,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     },
                     "415": {
                         "description": "Unsupported Media Type",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     }
                 }
@@ -163,103 +152,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.OrderResponse"
+                            "$ref": "#/definitions/httpapi.OrderResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/orders/{id}/status": {
-            "patch": {
-                "description": "Разрешён переход new в cancelled. Повторная отмена возвращает 409 ORDER_ALREADY_CANCELLED.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "orders"
-                ],
-                "summary": "Отменить заказ",
-                "parameters": [
-                    {
-                        "minimum": 1,
-                        "type": "integer",
-                        "description": "Положительный номер заказа",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Новый статус заказа",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/httpapi.UpdateStatusRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.OrderResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "INVALID_ID, INVALID_JSON или VALIDATION_ERROR",
-                        "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "ORDER_NOT_FOUND",
-                        "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "ORDER_ALREADY_CANCELLED",
-                        "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
-                        }
-                    },
-                    "413": {
-                        "description": "BODY_TOO_LARGE",
-                        "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
-                        }
-                    },
-                    "415": {
-                        "description": "UNSUPPORTED_MEDIA_TYPE",
-                        "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "INTERNAL_ERROR",
-                        "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse"
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
                         }
                     }
                 }
@@ -278,7 +189,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/example_com_lesson9practice_internal_httpapi.StatusResponse"
+                            "$ref": "#/definitions/httpapi.StatusResponse"
                         }
                     }
                 }
@@ -286,7 +197,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.CreateOrderRequest": {
+        "httpapi.CreateOrderRequest": {
             "type": "object",
             "required": [
                 "customer"
@@ -299,7 +210,7 @@ const docTemplate = `{
                 }
             }
         },
-        "example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.ErrorResponse": {
+        "httpapi.ErrorResponse": {
             "type": "object",
             "required": [
                 "code",
@@ -316,7 +227,7 @@ const docTemplate = `{
                 }
             }
         },
-        "example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.OrderResponse": {
+        "httpapi.OrderResponse": {
             "type": "object",
             "required": [
                 "customer",
@@ -343,7 +254,7 @@ const docTemplate = `{
                 }
             }
         },
-        "example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.StatusResponse": {
+        "httpapi.StatusResponse": {
             "type": "object",
             "required": [
                 "status"
@@ -352,159 +263,6 @@ const docTemplate = `{
                 "status": {
                     "type": "string",
                     "example": "ok"
-                }
-            }
-        },
-        "example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.CreateOrderRequest": {
-            "type": "object",
-            "required": [
-                "customer"
-            ],
-            "properties": {
-                "customer": {
-                    "type": "string",
-                    "minLength": 1,
-                    "example": "Алиса"
-                }
-            }
-        },
-        "example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse": {
-            "type": "object",
-            "required": [
-                "code",
-                "error"
-            ],
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "VALIDATION_ERROR"
-                },
-                "error": {
-                    "type": "string",
-                    "example": "customer is required"
-                }
-            }
-        },
-        "example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.OrderResponse": {
-            "type": "object",
-            "required": [
-                "customer",
-                "id",
-                "status"
-            ],
-            "properties": {
-                "customer": {
-                    "type": "string",
-                    "example": "Алиса"
-                },
-                "id": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "example": 1
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "new",
-                        "cancelled"
-                    ],
-                    "example": "new"
-                }
-            }
-        },
-        "example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.StatusResponse": {
-            "type": "object",
-            "required": [
-                "status"
-            ],
-            "properties": {
-                "status": {
-                    "type": "string",
-                    "example": "ok"
-                }
-            }
-        },
-        "example_com_lesson9practice_internal_httpapi.CreateOrderRequest": {
-            "type": "object",
-            "required": [
-                "customer"
-            ],
-            "properties": {
-                "customer": {
-                    "type": "string",
-                    "minLength": 1,
-                    "example": "Алиса"
-                }
-            }
-        },
-        "example_com_lesson9practice_internal_httpapi.ErrorResponse": {
-            "type": "object",
-            "required": [
-                "code",
-                "error"
-            ],
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "VALIDATION_ERROR"
-                },
-                "error": {
-                    "type": "string",
-                    "example": "customer is required"
-                }
-            }
-        },
-        "example_com_lesson9practice_internal_httpapi.OrderResponse": {
-            "type": "object",
-            "required": [
-                "customer",
-                "id",
-                "status"
-            ],
-            "properties": {
-                "customer": {
-                    "type": "string",
-                    "example": "Алиса"
-                },
-                "id": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "example": 1
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "new",
-                        "cancelled"
-                    ],
-                    "example": "new"
-                }
-            }
-        },
-        "example_com_lesson9practice_internal_httpapi.StatusResponse": {
-            "type": "object",
-            "required": [
-                "status"
-            ],
-            "properties": {
-                "status": {
-                    "type": "string",
-                    "example": "ok"
-                }
-            }
-        },
-        "httpapi.UpdateStatusRequest": {
-            "type": "object",
-            "required": [
-                "status"
-            ],
-            "properties": {
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "cancelled"
-                    ],
-                    "example": "cancelled"
                 }
             }
         }

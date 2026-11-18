@@ -14,6 +14,7 @@ import (
 type Orders interface {
 	Create(string) (model.Order, error)
 	ByID(int) (model.Order, error)
+	List(int, int) ([]model.Order, error)
 }
 type API struct {
 	orders Orders
@@ -100,4 +101,32 @@ func (a *API) getOrder(w http.ResponseWriter, r *http.Request) {
 func (a *API) internalError(w http.ResponseWriter, r *http.Request, err error) {
 	a.logger.ErrorContext(r.Context(), "order operation failed", "error", err)
 	writeError(w, 500, "internal server error", "INTERNAL_ERROR")
+}
+
+// listOrders godoc
+// @Summary Получить список заказов
+// @Tags orders
+// @Produce json
+// @Param limit query int false "Размер страницы" default(20) minimum(1) maximum(100)
+// @Param offset query int false "Смещение" default(0) minimum(0)
+// @Success 200 {array} OrderResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /orders [get]
+func (a *API) listOrders(w http.ResponseWriter, r *http.Request) {
+	limit, offset, ok := parsePagination(r.URL.RawQuery)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid query parameters", "INVALID_QUERY")
+		return
+	}
+	orders, err := a.orders.List(limit, offset)
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	response := make([]OrderResponse, 0, len(orders))
+	for _, order := range orders {
+		response = append(response, orderResponse(order))
+	}
+	writeJSON(w, http.StatusOK, response)
 }

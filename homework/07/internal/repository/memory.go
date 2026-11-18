@@ -34,3 +34,14 @@ func (m *Memory) ByID(id int) (model.Order, error) {
 	}
 	return order, nil
 }
+
+func (m *Memory) List() ([]model.Order, error) {
+	//мбютекс уже был в исходнике, для мапы тоже испольузю его
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	orders := make([]model.Order, 0, len(m.orders))
+	for _, order := range m.orders {
+		orders = append(orders, order)
+	}
+	return orders, nil
+}

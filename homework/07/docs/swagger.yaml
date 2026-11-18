@@ -1,6 +1,6 @@
 basePath: /api/v1
 definitions:
-  example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.CreateOrderRequest:
+  httpapi.CreateOrderRequest:
     properties:
       customer:
         example: Алиса
@@ -9,7 +9,7 @@ definitions:
     required:
     - customer
     type: object
-  example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.ErrorResponse:
+  httpapi.ErrorResponse:
     properties:
       code:
         example: VALIDATION_ERROR
@@ -21,7 +21,7 @@ definitions:
     - code
     - error
     type: object
-  example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.OrderResponse:
+  httpapi.OrderResponse:
     properties:
       customer:
         example: Алиса
@@ -41,118 +41,10 @@ definitions:
     - id
     - status
     type: object
-  example_com_lesson9practice_X5_HW9_48dmggtsg4_internal_httpapi.StatusResponse:
+  httpapi.StatusResponse:
     properties:
       status:
         example: ok
-        type: string
-    required:
-    - status
-    type: object
-  example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.CreateOrderRequest:
-    properties:
-      customer:
-        example: Алиса
-        minLength: 1
-        type: string
-    required:
-    - customer
-    type: object
-  example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse:
-    properties:
-      code:
-        example: VALIDATION_ERROR
-        type: string
-      error:
-        example: customer is required
-        type: string
-    required:
-    - code
-    - error
-    type: object
-  example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.OrderResponse:
-    properties:
-      customer:
-        example: Алиса
-        type: string
-      id:
-        example: 1
-        minimum: 1
-        type: integer
-      status:
-        enum:
-        - new
-        - cancelled
-        example: new
-        type: string
-    required:
-    - customer
-    - id
-    - status
-    type: object
-  example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.StatusResponse:
-    properties:
-      status:
-        example: ok
-        type: string
-    required:
-    - status
-    type: object
-  example_com_lesson9practice_internal_httpapi.CreateOrderRequest:
-    properties:
-      customer:
-        example: Алиса
-        minLength: 1
-        type: string
-    required:
-    - customer
-    type: object
-  example_com_lesson9practice_internal_httpapi.ErrorResponse:
-    properties:
-      code:
-        example: VALIDATION_ERROR
-        type: string
-      error:
-        example: customer is required
-        type: string
-    required:
-    - code
-    - error
-    type: object
-  example_com_lesson9practice_internal_httpapi.OrderResponse:
-    properties:
-      customer:
-        example: Алиса
-        type: string
-      id:
-        example: 1
-        minimum: 1
-        type: integer
-      status:
-        enum:
-        - new
-        - cancelled
-        example: new
-        type: string
-    required:
-    - customer
-    - id
-    - status
-    type: object
-  example_com_lesson9practice_internal_httpapi.StatusResponse:
-    properties:
-      status:
-        example: ok
-        type: string
-    required:
-    - status
-    type: object
-  httpapi.UpdateStatusRequest:
-    properties:
-      status:
-        enum:
-        - cancelled
-        example: cancelled
         type: string
     required:
     - status
@@ -165,11 +57,6 @@ info:
 paths:
   /orders:
     get:
-      description: Возвращает страницу заказов по возрастанию id. Фильтр применяется
-        ко всему списку до пагинации. Пустая страница возвращается как []. Новые заказы
-        имеют статус new, поэтому status=cancelled возвращает пустой массив до первой
-        отмены. Явные пустые, повторные и неизвестные query-параметры запрещены. limit
-        и offset допускают только десятичные цифры в диапазоне int.
       parameters:
       - default: 20
         description: Размер страницы
@@ -179,18 +66,11 @@ paths:
         name: limit
         type: integer
       - default: 0
-        description: Количество пропускаемых заказов
+        description: Смещение
         in: query
         minimum: 0
         name: offset
         type: integer
-      - description: Фильтр по статусу
-        enum:
-        - new
-        - cancelled
-        in: query
-        name: status
-        type: string
       produces:
       - application/json
       responses:
@@ -198,16 +78,16 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.OrderResponse'
+              $ref: '#/definitions/httpapi.OrderResponse'
             type: array
         "400":
-          description: INVALID_QUERY
+          description: Bad Request
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
         "500":
-          description: INTERNAL_ERROR
+          description: Internal Server Error
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
       summary: Получить список заказов
       tags:
       - orders
@@ -220,7 +100,7 @@ paths:
         name: order
         required: true
         schema:
-          $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.CreateOrderRequest'
+          $ref: '#/definitions/httpapi.CreateOrderRequest'
       produces:
       - application/json
       responses:
@@ -231,23 +111,23 @@ paths:
               description: Адрес созданного заказа
               type: string
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.OrderResponse'
+            $ref: '#/definitions/httpapi.OrderResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
         "415":
           description: Unsupported Media Type
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
       summary: Создать заказ
       tags:
       - orders
@@ -266,73 +146,20 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.OrderResponse'
+            $ref: '#/definitions/httpapi.OrderResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.ErrorResponse'
+            $ref: '#/definitions/httpapi.ErrorResponse'
       summary: Получить заказ по ID
-      tags:
-      - orders
-  /orders/{id}/status:
-    patch:
-      consumes:
-      - application/json
-      description: Разрешён переход new в cancelled. Повторная отмена возвращает 409
-        ORDER_ALREADY_CANCELLED.
-      parameters:
-      - description: Положительный номер заказа
-        in: path
-        minimum: 1
-        name: id
-        required: true
-        type: integer
-      - description: Новый статус заказа
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/httpapi.UpdateStatusRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.OrderResponse'
-        "400":
-          description: INVALID_ID, INVALID_JSON или VALIDATION_ERROR
-          schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
-        "404":
-          description: ORDER_NOT_FOUND
-          schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
-        "409":
-          description: ORDER_ALREADY_CANCELLED
-          schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
-        "413":
-          description: BODY_TOO_LARGE
-          schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
-        "415":
-          description: UNSUPPORTED_MEDIA_TYPE
-          schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
-        "500":
-          description: INTERNAL_ERROR
-          schema:
-            $ref: '#/definitions/example_com_lesson9practice_X5_HW9_n1k1ta_internal_httpapi.ErrorResponse'
-      summary: Отменить заказ
       tags:
       - orders
   /status:
@@ -343,7 +170,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/example_com_lesson9practice_internal_httpapi.StatusResponse'
+            $ref: '#/definitions/httpapi.StatusResponse'
       summary: Проверить состояние сервиса
       tags:
       - status
