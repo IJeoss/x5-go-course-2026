@@ -26,3 +26,9 @@ go.work.sum
 
 # macOS
 .DS_Store
+
+# Archives
+*.zip
+
+# Local studfiles
+trash/
