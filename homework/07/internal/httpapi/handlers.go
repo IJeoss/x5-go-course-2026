@@ -14,7 +14,7 @@ import (
 type Orders interface {
 	Create(string) (model.Order, error)
 	ByID(int) (model.Order, error)
-	List(int, int) ([]model.Order, error)
+	List(int, int, string) ([]model.Order, error)
 }
 type API struct {
 	orders Orders
@@ -109,17 +109,18 @@ func (a *API) internalError(w http.ResponseWriter, r *http.Request, err error) {
 // @Produce json
 // @Param limit query int false "Размер страницы" default(20) minimum(1) maximum(100)
 // @Param offset query int false "Смещение" default(0) minimum(0)
+// @Param status query string false "Статус заказа" Enums(new,cancelled)
 // @Success 200 {array} OrderResponse
 // @Failure 400 {object} ErrorResponse
 // @Failure 500 {object} ErrorResponse
 // @Router /orders [get]
 func (a *API) listOrders(w http.ResponseWriter, r *http.Request) {
-	limit, offset, ok := parsePagination(r.URL.RawQuery)
+	limit, offset, status, ok := parsePagination(r.URL.RawQuery)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "invalid query parameters", "INVALID_QUERY")
 		return
 	}
-	orders, err := a.orders.List(limit, offset)
+	orders, err := a.orders.List(limit, offset, status)
 	if err != nil {
 		a.internalError(w, r, err)
 		return

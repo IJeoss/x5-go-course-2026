@@ -71,6 +71,13 @@ paths:
         minimum: 0
         name: offset
         type: integer
+      - description: Статус заказа
+        enum:
+        - new
+        - cancelled
+        in: query
+        name: status
+        type: string
       produces:
       - application/json
       responses:

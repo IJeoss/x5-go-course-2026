@@ -41,6 +41,16 @@ const docTemplate = `{
                         "description": "Смещение",
                         "name": "offset",
                         "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "new",
+                            "cancelled"
+                        ],
+                        "type": "string",
+                        "description": "Статус заказа",
+                        "name": "status",
+                        "in": "query"
                     }
                 ],
                 "responses": {
