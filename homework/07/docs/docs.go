@@ -17,6 +17,7 @@ const docTemplate = `{
     "paths": {
         "/orders": {
             "get": {
+                "description": "Возвращает страницу заказов в порядке возрастания ID\nПри наличии status сначала отбираются заказы с указанным статусом, затем применяется пагинация\nЕсли подходящих заказов нет, API возвращает пустой JSON-массив со статусом 200",
                 "produces": [
                     "application/json"
                 ],
@@ -186,6 +187,84 @@ const docTemplate = `{
                 }
             }
         },
+        "/orders/{id}/status": {
+            "patch": {
+                "description": "Изменяет состояние заказа с new на cancelled\nОперация не допускает повторного перехода: для уже отмененного заказа возвращается 409\nПроверка текущего состояния и его изменение выполняются атомарно",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "orders"
+                ],
+                "summary": "Отменить заказ",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "ID заказа",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Новый статус",
+                        "name": "order",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.CancelOrderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.OrderResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/status": {
             "get": {
                 "produces": [
@@ -207,6 +286,21 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "httpapi.CancelOrderRequest": {
+            "type": "object",
+            "required": [
+                "status"
+            ],
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "cancelled"
+                    ],
+                    "example": "cancelled"
+                }
+            }
+        },
         "httpapi.CreateOrderRequest": {
             "type": "object",
             "required": [
@@ -286,7 +380,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
 	Title:            "Orders API",
-	Description:      "API для создания и получения заказов",
+	Description:      "API для управления заказами: создание, получение по ID, просмотр списка и отмена",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

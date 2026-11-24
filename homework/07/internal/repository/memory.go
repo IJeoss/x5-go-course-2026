@@ -7,7 +7,10 @@ import (
 	"example.com/lesson9practice/internal/model"
 )
 
-var ErrNotFound = errors.New("order not found")
+var (
+	ErrNotFound         = errors.New("order not found")
+	ErrAlreadyCancelled = errors.New("order already cancelled")
+)
 
 type Memory struct {
 	mu     sync.Mutex
@@ -44,4 +47,20 @@ func (m *Memory) List() ([]model.Order, error) {
 		orders = append(orders, order)
 	}
 	return orders, nil
+}
+
+func (m *Memory) Cancel(id int) (model.Order, error) {
+	//аналогично как в Create() или ById()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	order, ok := m.orders[id]
+	if !ok {
+		return model.Order{}, ErrNotFound
+	}
+	if order.Status == "cancelled" {
+		return model.Order{}, ErrAlreadyCancelled
+	}
+	order.Status = "cancelled"
+	m.orders[id] = order
+	return order, nil
 }

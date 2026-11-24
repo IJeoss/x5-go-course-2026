@@ -15,6 +15,7 @@ type Orders interface {
 	Create(string) (model.Order, error)
 	ByID(int) (model.Order, error)
 	List(int, int, string) ([]model.Order, error)
+	Cancel(int) (model.Order, error)
 }
 type API struct {
 	orders Orders
@@ -105,6 +106,9 @@ func (a *API) internalError(w http.ResponseWriter, r *http.Request, err error) {
 
 // listOrders godoc
 // @Summary Получить список заказов
+// @Description Возвращает страницу заказов в порядке возрастания ID
+// @Description При наличии status сначала отбираются заказы с указанным статусом, затем применяется пагинация
+// @Description Если подходящих заказов нет, API возвращает пустой JSON-массив со статусом 200
 // @Tags orders
 // @Produce json
 // @Param limit query int false "Размер страницы" default(20) minimum(1) maximum(100)
@@ -130,4 +134,53 @@ func (a *API) listOrders(w http.ResponseWriter, r *http.Request) {
 		response = append(response, orderResponse(order))
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+// cancelOrder godoc
+// @Summary Отменить заказ
+// @Description Изменяет состояние заказа с new на cancelled
+// @Description Операция не допускает повторного перехода: для уже отмененного заказа возвращается 409
+// @Description Проверка текущего состояния и его изменение выполняются атомарно
+// @Tags orders
+// @Accept json
+// @Produce json
+// @Param id path int true "ID заказа" minimum(1)
+// @Param order body CancelOrderRequest true "Новый статус"
+// @Success 200 {object} OrderResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 413 {object} ErrorResponse
+// @Failure 415 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /orders/{id}/status [patch]
+func (a *API) cancelOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "id must be a positive integer", "INVALID_ID")
+		return
+	}
+	var in *CancelOrderRequest
+	if err := decodeJSON(w, r, &in); err != nil {
+		writeError(w, err.status, err.message, err.code)
+		return
+	}
+	if in == nil || in.Status != "cancelled" {
+		writeError(w, http.StatusBadRequest, "status must be cancelled", "VALIDATION_ERROR")
+		return
+	}
+	order, err := a.orders.Cancel(id)
+	if errors.Is(err, repository.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "order not found", "ORDER_NOT_FOUND")
+		return
+	}
+	if errors.Is(err, repository.ErrAlreadyCancelled) {
+		writeError(w, http.StatusConflict, "order already cancelled", "ORDER_ALREADY_CANCELLED")
+		return
+	}
+	if err != nil {
+		a.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, orderResponse(order))
 }

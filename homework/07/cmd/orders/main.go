@@ -13,7 +13,7 @@ import (
 
 // @title Orders API
 // @version 1.0
-// @description API для создания и получения заказов
+// @description API для управления заказами: создание, получение по ID, просмотр списка и отмена
 // @BasePath /api/v1
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))

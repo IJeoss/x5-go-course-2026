@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -29,6 +30,7 @@ func TestListOrders(t *testing.T) {
 		{name: "second page", path: "/api/v1/orders?limit=1&offset=1", want: []int{2}},
 		{name: "last page", path: "/api/v1/orders?limit=2&offset=2", want: []int{3}},
 		{name: "large offset", path: "/api/v1/orders?offset=999999999", want: []int{}},
+		{name: "maximum int offset", path: "/api/v1/orders?offset=" + strconv.Itoa(int(^uint(0)>>1)), want: []int{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -22,6 +22,10 @@ type StatusResponse struct {
 	Status string `json:"status" example:"ok" binding:"required"`
 }
 
+type CancelOrderRequest struct {
+	Status string `json:"status" example:"cancelled" enums:"cancelled" binding:"required"`
+}
+
 func orderResponse(order model.Order) OrderResponse {
 	return OrderResponse{ID: order.ID, Customer: order.Customer, Status: order.Status}
 }

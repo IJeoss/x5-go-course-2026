@@ -14,6 +14,7 @@ type Repository interface {
 	Create(string) (model.Order, error)
 	ByID(int) (model.Order, error)
 	List() ([]model.Order, error)
+	Cancel(int) (model.Order, error)
 }
 type Service struct{ repo Repository }
 
@@ -45,9 +46,13 @@ func (s *Service) List(limit, offset int, status string) ([]model.Order, error) 
 	if offset >= len(orders) {
 		return []model.Order{}, nil
 	}
-	end := len(orders)
+	end := len(orders) //для предотвращения ovf
 	if limit < end-offset {
 		end = offset + limit
 	}
 	return orders[offset:end], nil
+}
+
+func (s *Service) Cancel(id int) (model.Order, error) {
+	return s.repo.Cancel(id)
 }
