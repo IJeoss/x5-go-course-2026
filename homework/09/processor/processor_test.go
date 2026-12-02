@@ -82,6 +82,57 @@ func TestWaitLineCanceled(t *testing.T) {
 	}
 }
 
+func TestWaitLineCanceledZeroDelay(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	err := waitLine(ctx, 0)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ошибка = %v, нужна context.Canceled", err)
+	}
+}
+
+func TestProcessFilesWithTimeout(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	paths := []string{
+		fixture("orders-a.txt"),
+		fixture("orders-b.txt"),
+		fixture("empty.txt"),
+	}
+	want := map[string][2]int{paths[0]: {3, 5}, paths[1]: {2, 4}, paths[2]: {0, 0}}
+
+	results, done := ProcessFiles(ctx, paths, 2, 0)
+
+	for result := range results {
+		expected, ok := want[result.Path]
+		if !ok {
+			t.Errorf("неожиданный или повторный результат: %+v", result)
+			continue
+		}
+		delete(want, result.Path)
+
+		if result.Err != nil {
+			t.Errorf("ошибка обработки %s: %v", result.Path, result.Err)
+			continue
+		}
+		if result.Lines != expected[0] || result.Words != expected[1] {
+			t.Errorf("результат %s: получено %d строк и %d слов, ожидалось %d строк и %d слов",
+				result.Path, result.Lines, result.Words, expected[0], expected[1])
+		}
+	}
+
+	awaitDone(t, done)
+
+	if len(want) != 0 {
+		t.Errorf("не получены результаты: %v", want)
+	}
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("контекст завершился до вызова cancel: %v", err)
+	}
+}
+
 func TestDeadlineDuringWork(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
