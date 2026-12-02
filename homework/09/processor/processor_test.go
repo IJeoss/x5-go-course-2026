@@ -103,7 +103,7 @@ func TestProcessFilesWithTimeout(t *testing.T) {
 	}
 	want := map[string][2]int{paths[0]: {3, 5}, paths[1]: {2, 4}, paths[2]: {0, 0}}
 
-	results, done := ProcessFiles(ctx, paths, 2, 0)
+	results, done := ProcessFiles(ctx, paths, 2, 10*time.Millisecond)
 
 	for result := range results {
 		expected, ok := want[result.Path]
