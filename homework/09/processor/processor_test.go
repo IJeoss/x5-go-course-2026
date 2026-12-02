@@ -133,6 +133,25 @@ func TestProcessFilesWithTimeout(t *testing.T) {
 	}
 }
 
+func TestChildCanceledWithParent(t *testing.T) {
+	parent, cancelParent := context.WithCancel(context.Background())
+	defer cancelParent()
+
+	child, cancelChild := context.WithTimeout(parent, time.Hour)
+	defer cancelChild()
+
+	deadline, ok := child.Deadline()
+	if !ok || !time.Now().Before(deadline) {
+		t.Fatal("дедлайн дочернего контекста должен быть в будущем")
+	}
+
+	cancelParent()
+
+	if err := child.Err(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ошибка дочернего контекста = %v, нужна context.Canceled", err)
+	}
+}
+
 func TestDeadlineDuringWork(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
