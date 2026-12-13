@@ -35,7 +35,7 @@ func run() error {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "ok")
 	})
-	mux.HandleFunc("GET /orders/slow", slowOrder)
+	mux.HandleFunc("GET /orders/slow", limitConcurrent(3, slowOrder))
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 3 * time.Second}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
@@ -69,5 +69,21 @@ func slowOrder(w http.ResponseWriter, r *http.Request) {
 	case <-timer.C:
 		log.Print("order finished")
 		fmt.Fprintln(w, "order ready")
+	}
+}
+
+func limitConcurrent(limit int, next http.HandlerFunc) http.HandlerFunc {
+	sema := make(chan struct{}, limit)
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case sema <- struct{}{}:
+			defer func() { <-sema }()
+		default:
+			http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+			return
+		}
+
+		next(w, r)
 	}
 }
