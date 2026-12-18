@@ -12,6 +12,7 @@ import (
 	_ "example.com/order-service/docs"
 	"example.com/order-service/internal/order"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
@@ -31,8 +32,9 @@ type Handler struct {
 func NewRouter(service OrderService, logger *slog.Logger) http.Handler {
 	h := &Handler{service: service, logger: logger}
 	router := chi.NewRouter()
-	router.Use(recoveryMiddleware(logger))
+	router.Use(middleware.RequestID)
 	router.Use(requestLoggingMiddleware(logger))
+	router.Use(recoveryMiddleware(logger))
 
 	router.Get("/health", h.health)
 	router.Route("/api/v1/orders", func(r chi.Router) {
@@ -77,7 +79,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 	value, err := h.service.Create(r.Context(), input)
 	if err != nil {
-		h.handleError(w, err)
+		h.handleError(w, r, err)
 		return
 	}
 
@@ -95,7 +97,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	values, err := h.service.List(r.Context())
 	if err != nil {
-		h.handleError(w, err)
+		h.handleError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, values)
@@ -118,7 +120,7 @@ func (h *Handler) getByID(w http.ResponseWriter, r *http.Request) {
 	}
 	value, err := h.service.GetByID(r.Context(), id)
 	if err != nil {
-		h.handleError(w, err)
+		h.handleError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, value)
@@ -151,7 +153,7 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 
 	value, err := h.service.UpdateStatus(r.Context(), id, input.Status)
 	if err != nil {
-		h.handleError(w, err)
+		h.handleError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, value)
@@ -176,7 +178,7 @@ func (h *Handler) history(w http.ResponseWriter, r *http.Request) {
 
 	changes, err := h.service.History(r.Context(), id)
 	if err != nil {
-		h.handleError(w, err)
+		h.handleError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, changes)
@@ -207,7 +209,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	return true
 }
 
-func (h *Handler) handleError(w http.ResponseWriter, err error) {
+func (h *Handler) handleError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, order.ErrInvalidOrder):
 		writeJSON(w, http.StatusBadRequest, errorResponse{Error: err.Error(), Code: "INVALID_ORDER"})
@@ -225,7 +227,7 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, errorResponse{Error: "order status changed concurrently", Code: "STATUS_CONFLICT"})
 
 	default:
-		h.logger.Error("unexpected order error", slog.String("error", err.Error()))
+		h.logger.ErrorContext(r.Context(), "unexpected order error", slog.String("error", err.Error()), slog.String("request_id", middleware.GetReqID(r.Context())))
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error", Code: "INTERNAL_ERROR"})
 	}
 }

@@ -3,8 +3,9 @@ package handler
 import (
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
+
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 type statusWriter struct {
@@ -31,24 +32,19 @@ func requestLoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handl
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
-			requestID := strconv.FormatInt(start.UnixNano(), 10)
+			ctx := r.Context()
+			requestID := middleware.GetReqID(ctx)
+
 			w.Header().Set("X-Request-ID", requestID)
-
-			logger.Debug("request received", slog.String("method", r.Method), slog.String("path", r.URL.Path))
-
 			out := &statusWriter{ResponseWriter: w}
-			finished := false
 
 			defer func() {
 				status := out.status
 				if status == 0 {
 					status = http.StatusOK
-					if !finished {
-						status = http.StatusInternalServerError
-					}
 				}
 
-				logger.Info("request completed",
+				logger.InfoContext(ctx, "request completed",
 					slog.String("method", r.Method),
 					slog.String("path", r.URL.Path),
 					slog.Int("status", status),
@@ -58,7 +54,6 @@ func requestLoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handl
 			}()
 
 			next.ServeHTTP(out, r)
-			finished = true
 		})
 	}
 }
@@ -68,14 +63,11 @@ func recoveryMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
 				if value := recover(); value != nil {
-					logger.Error("request panic",
-						slog.Any("panic", value),
-						slog.String("request_id", w.Header().Get("X-Request-ID")),
-					)
-					writeJSON(w, http.StatusInternalServerError, errorResponse{
-						Error: "internal server error",
-						Code:  "INTERNAL_ERROR",
-					})
+					logger.ErrorContext(r.Context(), "request panic", slog.Any("panic", value), slog.String("request_id", middleware.GetReqID(r.Context())))
+					if out, ok := w.(*statusWriter); ok && out.status != 0 {
+						panic(http.ErrAbortHandler)
+					}
+					writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error", Code: "INTERNAL_ERROR"})
 				}
 			}()
 
