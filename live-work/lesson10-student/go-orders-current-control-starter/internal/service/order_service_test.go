@@ -38,11 +38,19 @@ func (r *testRepository) List(_ context.Context) ([]order.Order, error) {
 	return result, nil
 }
 
-func (r *testRepository) Update(_ context.Context, value order.Order) (order.Order, error) {
-	if _, ok := r.orders[value.ID]; !ok {
+func (r *testRepository) UpdateStatus(_ context.Context, id int64, expected order.Status, change order.StatusChange) (order.Order, error) {
+	value, ok := r.orders[id]
+	if !ok {
 		return order.Order{}, order.ErrOrderNotFound
 	}
-	r.orders[value.ID] = value
+	if value.Status != expected {
+		return order.Order{}, order.ErrStatusConflict
+	}
+
+	value.Status = change.Status
+	value.History = append(value.History, change)
+	r.orders[id] = value
+
 	return value, nil
 }
 

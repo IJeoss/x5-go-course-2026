@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"example.com/order-service/internal/order"
 	"example.com/order-service/internal/repository/memory"
@@ -31,10 +32,12 @@ func TestConcurrentAccess(t *testing.T) {
 				t.Errorf("create order: %v", err)
 				return
 			}
+			change := order.StatusChange{
+				Status:    order.StatusProcessing,
+				ChangedAt: time.Now().UTC(),
+			}
 
-			value.Status = order.StatusProcessing
-
-			if _, err := repository.Update(ctx, value); err != nil {
+			if _, err := repository.UpdateStatus(ctx, value.ID, value.Status, change); err != nil {
 				t.Errorf("update order: %v", err)
 				return
 			}
@@ -59,4 +62,44 @@ func TestConcurrentAccess(t *testing.T) {
 		require.Equal(t, int64(i+1), value.ID)
 		require.Equal(t, order.StatusProcessing, value.Status)
 	}
+}
+
+func TestConcurrentStatusUpdate(t *testing.T) {
+	ctx := context.Background()
+	repository := memory.NewOrderRepository()
+	now := time.Now().UTC()
+
+	created, err := repository.Create(ctx, order.Order{Status: order.StatusNew, CreatedAt: now, History: []order.StatusChange{{Status: order.StatusNew, ChangedAt: now}}})
+	require.NoError(t, err)
+
+	results := make(chan error, 2)
+
+	for _, status := range []order.Status{
+		order.StatusProcessing,
+		order.StatusCancelled,
+	} {
+		go func(status order.Status) {
+			_, err := repository.UpdateStatus(ctx, created.ID, order.StatusNew, order.StatusChange{Status: status, ChangedAt: time.Now().UTC()})
+			results <- err
+		}(status)
+	}
+
+	succeeded := 0
+
+	for range 2 {
+		err := <-results
+		if err == nil {
+			succeeded++
+		} else {
+			require.ErrorIs(t, err, order.ErrStatusConflict)
+		}
+	}
+
+	require.Equal(t, 1, succeeded)
+
+	value, err := repository.GetByID(ctx, created.ID)
+	require.NoError(t, err)
+	require.Len(t, value.History, 2)
+	require.Equal(t, order.StatusNew, value.History[0].Status)
+	require.Equal(t, value.Status, value.History[1].Status)
 }

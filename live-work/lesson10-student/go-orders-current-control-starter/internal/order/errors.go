@@ -8,4 +8,5 @@ var (
 	ErrInvalidOrder            = errors.New("invalid order")
 	ErrInvalidStatus           = errors.New("invalid status")
 	ErrInvalidStatusTransition = errors.New("invalid status transition")
+	ErrStatusConflict          = errors.New("order status changed concurrently")
 )

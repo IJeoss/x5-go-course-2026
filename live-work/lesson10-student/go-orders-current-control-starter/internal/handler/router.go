@@ -221,6 +221,9 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, order.ErrInvalidStatusTransition):
 		writeJSON(w, http.StatusConflict, errorResponse{Error: "status transition is not allowed", Code: "INVALID_STATUS_TRANSITION"})
 
+	case errors.Is(err, order.ErrStatusConflict):
+		writeJSON(w, http.StatusConflict, errorResponse{Error: "order status changed concurrently", Code: "STATUS_CONFLICT"})
+
 	default:
 		h.logger.Error("unexpected order error", slog.String("error", err.Error()))
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal server error", Code: "INTERNAL_ERROR"})

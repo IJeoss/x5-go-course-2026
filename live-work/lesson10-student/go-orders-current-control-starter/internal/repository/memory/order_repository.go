@@ -54,16 +54,25 @@ func (r *OrderRepository) List(_ context.Context) ([]order.Order, error) {
 	return result, nil
 }
 
-func (r *OrderRepository) Update(_ context.Context, value order.Order) (order.Order, error) {
+func (r *OrderRepository) UpdateStatus(_ context.Context, id int64, expected order.Status, change order.StatusChange) (order.Order, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	for i := range r.items {
-		if r.items[i].ID == value.ID {
-			r.items[i] = copyOrder(value)
-			return copyOrder(value), nil
+		value := &r.items[i]
+		if value.ID != id {
+			continue
 		}
+		if value.Status != expected {
+			return order.Order{}, order.ErrStatusConflict
+		}
+
+		value.Status = change.Status
+		value.History = append(value.History, change)
+
+		return copyOrder(*value), nil
 	}
+
 	return order.Order{}, order.ErrOrderNotFound
 }
 
