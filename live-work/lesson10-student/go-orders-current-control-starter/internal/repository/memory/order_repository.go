@@ -2,11 +2,13 @@ package memory
 
 import (
 	"context"
+	"sync"
 
 	"example.com/order-service/internal/order"
 )
 
 type OrderRepository struct {
+	mu     sync.RWMutex
 	items  []order.Order
 	nextID int64
 }
@@ -19,6 +21,9 @@ func NewOrderRepository() *OrderRepository {
 }
 
 func (r *OrderRepository) Create(_ context.Context, value order.Order) (order.Order, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	value.ID = r.nextID
 	r.nextID++
 
@@ -27,6 +32,9 @@ func (r *OrderRepository) Create(_ context.Context, value order.Order) (order.Or
 }
 
 func (r *OrderRepository) GetByID(_ context.Context, id int64) (order.Order, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
 	for _, value := range r.items {
 		if value.ID == id {
 			return copyOrder(value), nil
@@ -36,6 +44,9 @@ func (r *OrderRepository) GetByID(_ context.Context, id int64) (order.Order, err
 }
 
 func (r *OrderRepository) List(_ context.Context) ([]order.Order, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
 	result := make([]order.Order, 0, len(r.items))
 	for _, value := range r.items {
 		result = append(result, copyOrder(value))
@@ -44,6 +55,9 @@ func (r *OrderRepository) List(_ context.Context) ([]order.Order, error) {
 }
 
 func (r *OrderRepository) Update(_ context.Context, value order.Order) (order.Order, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
 	for i := range r.items {
 		if r.items[i].ID == value.ID {
 			r.items[i] = copyOrder(value)
