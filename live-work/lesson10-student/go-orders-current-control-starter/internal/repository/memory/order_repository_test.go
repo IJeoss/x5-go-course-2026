@@ -103,3 +103,42 @@ func TestConcurrentStatusUpdate(t *testing.T) {
 	require.Equal(t, order.StatusNew, value.History[0].Status)
 	require.Equal(t, value.Status, value.History[1].Status)
 }
+
+func TestOrderCopies(t *testing.T) {
+	ctx := context.Background()
+	repository := memory.NewOrderRepository()
+	now := time.Now().UTC()
+
+	input := order.Order{
+		Items:      []order.Item{{Name: "Book", Quantity: 1, Price: 100}},
+		TotalPrice: 100,
+		Status:     order.StatusNew,
+		CreatedAt:  now,
+		History:    []order.StatusChange{{Status: order.StatusNew, ChangedAt: now}},
+	}
+
+	created, err := repository.Create(ctx, input)
+	require.NoError(t, err)
+
+	input.Items[0].Name = "changed input"
+	created.Items[0].Name = "changed result"
+	created.History[0].Status = order.StatusCancelled
+
+	found, err := repository.GetByID(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Book", found.Items[0].Name)
+	require.Equal(t, order.StatusNew, found.History[0].Status)
+
+	found.Items[0].Name = "changed get result"
+
+	orders, err := repository.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, orders, 1)
+	require.Equal(t, "Book", orders[0].Items[0].Name)
+
+	orders[0].Items[0].Name = "changed list result"
+
+	found, err = repository.GetByID(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Book", found.Items[0].Name)
+}
