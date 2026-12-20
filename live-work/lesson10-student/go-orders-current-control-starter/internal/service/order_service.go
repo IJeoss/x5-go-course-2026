@@ -10,12 +10,21 @@ import (
 	"example.com/order-service/internal/order"
 )
 
+type ReceiptQueue interface {
+	TrySubmit(orderID int64) bool
+}
+
 type OrderService struct {
 	repository order.Repository
+	receipts   ReceiptQueue
 }
 
 func NewOrderService(repository order.Repository) *OrderService {
-	return &OrderService{repository: repository}
+	return NewOrderServiceWithReceipts(repository, nil)
+}
+
+func NewOrderServiceWithReceipts(repository order.Repository, receipts ReceiptQueue) *OrderService {
+	return &OrderService{repository: repository, receipts: receipts}
 }
 
 func (s *OrderService) Create(ctx context.Context, input order.CreateOrderInput) (order.Order, error) {
@@ -43,7 +52,17 @@ func (s *OrderService) Create(ctx context.Context, input order.CreateOrderInput)
 
 	now := time.Now()
 	value := order.Order{Items: input.Items, TotalPrice: total, Status: order.StatusNew, CreatedAt: now, History: []order.StatusChange{{Status: order.StatusNew, ChangedAt: now}}}
-	return s.repository.Create(ctx, value)
+	created, err := s.repository.Create(ctx, value)
+	if err != nil {
+		return order.Order{}, err
+	}
+
+	//задача в очереди лишь после сохранения заказа
+	if s.receipts != nil {
+		s.receipts.TrySubmit(created.ID)
+	}
+
+	return created, nil
 }
 
 func (s *OrderService) GetByID(ctx context.Context, id int64) (order.Order, error) {

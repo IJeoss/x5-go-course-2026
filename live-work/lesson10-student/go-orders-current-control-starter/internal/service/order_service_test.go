@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 
@@ -11,15 +12,26 @@ import (
 )
 
 type testRepository struct {
-	orders map[int64]order.Order
-	nextID int64
+	orders    map[int64]order.Order
+	nextID    int64
+	createErr error
 }
 
 func (r *testRepository) Create(_ context.Context, value order.Order) (order.Order, error) {
+	if r.createErr != nil {
+		return order.Order{}, r.createErr
+	}
+
 	r.nextID++
 	value.ID = r.nextID
 	r.orders[value.ID] = value
 	return value, nil
+}
+
+type receiptQueueFunc func(int64) bool
+
+func (f receiptQueueFunc) TrySubmit(id int64) bool {
+	return f(id)
 }
 
 func (r *testRepository) GetByID(_ context.Context, id int64) (order.Order, error) {
@@ -186,4 +198,66 @@ func TestUpdateStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCreateSubmitsReceiptAfterSave(t *testing.T) {
+	tests := []struct {
+		name     string
+		accepted bool
+	}{
+		{"accepted", true},
+		{"queue full", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repository := &testRepository{
+				orders: make(map[int64]order.Order),
+			}
+
+			var submitted []int64
+
+			queue := receiptQueueFunc(func(id int64) bool {
+				//к моменту постановки задачи заказ уже сохранен
+				_, exists := repository.orders[id]
+				require.True(t, exists)
+
+				submitted = append(submitted, id)
+				return tt.accepted
+			})
+
+			s := service.NewOrderServiceWithReceipts(repository, queue)
+
+			created, err := s.Create(t.Context(), order.CreateOrderInput{
+				Items: []order.Item{{Name: "Book", Quantity: 1, Price: 100}},
+			})
+
+			require.NoError(t, err)
+			require.Equal(t, []int64{created.ID}, submitted)
+		})
+	}
+}
+
+func TestCreateDoesNotSubmitReceiptOnFailure(t *testing.T) {
+	createErr := errors.New("database failure")
+	repository := &testRepository{
+		createErr: createErr,
+	}
+
+	called := false
+	queue := receiptQueueFunc(func(_ int64) bool {
+		called = true
+		return true
+	})
+
+	s := service.NewOrderServiceWithReceipts(repository, queue)
+
+	_, err := s.Create(t.Context(), order.CreateOrderInput{})
+	require.ErrorIs(t, err, order.ErrInvalidOrder)
+
+	_, err = s.Create(t.Context(), order.CreateOrderInput{
+		Items: []order.Item{{Name: "Book", Quantity: 1, Price: 100}},
+	})
+	require.ErrorIs(t, err, createErr)
+	require.False(t, called)
 }
