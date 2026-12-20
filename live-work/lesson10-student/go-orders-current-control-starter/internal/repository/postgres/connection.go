@@ -9,6 +9,8 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+const operationTimeout = 3 * time.Second
+
 type OrderRepository struct {
 	db *sqlx.DB
 }
