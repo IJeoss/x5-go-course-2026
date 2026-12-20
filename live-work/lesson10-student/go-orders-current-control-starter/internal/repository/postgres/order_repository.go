@@ -20,10 +20,10 @@ func (r *OrderRepository) Create(ctx context.Context, value order.Order) (order.
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	err = tx.GetContext(ctx, &value.ID, `
+	err = tx.GetContext(ctx, &value, `
 		INSERT INTO orders (total_price, status, created_at)
 		VALUES ($1, $2, $3)
-		RETURNING id
+		RETURNING id, created_at
 	`, value.TotalPrice, value.Status, value.CreatedAt)
 	if err != nil {
 		return order.Order{}, fmt.Errorf("insert order: %w", err)
