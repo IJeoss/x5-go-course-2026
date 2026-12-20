@@ -1,0 +1,56 @@
+@base = http://localhost:8080
+@id = 1
+
+### 1. Ожидаем 200
+GET {{base}}/health
+
+### 2. Ожидаем 201, new, total_price = 1000. Скопируйте полученный id в @id вверху.
+POST {{base}}/api/v1/orders
+Content-Type: application/json
+
+{"items":[{"name":"Keyboard","quantity":2,"price":500}]}
+
+### 3. Найдите созданный заказ
+GET {{base}}/api/v1/orders
+
+### 4. Прочитайте тот же ID
+GET {{base}}/api/v1/orders/{{id}}
+
+### 5. Ожидаем 200 и processing
+PATCH {{base}}/api/v1/orders/{{id}}/status
+Content-Type: application/json
+
+{"status":"processing"}
+
+### 6. Ожидаем new, processing
+GET {{base}}/api/v1/orders/{{id}}/history
+
+### 7. Сначала перезапустите только приложение. Сверьте id, позиции, сумму, время и статус
+GET {{base}}/api/v1/orders/{{id}}
+
+### 8. Сверьте историю с шагом 6
+GET {{base}}/api/v1/orders/{{id}}/history
+
+### 9. Завершите заказ
+PATCH {{base}}/api/v1/orders/{{id}}/status
+Content-Type: application/json
+
+{"status":"completed"}
+
+### 10. Попытка отменить завершённый заказ даёт 409
+PATCH {{base}}/api/v1/orders/{{id}}/status
+Content-Type: application/json
+
+{"status":"cancelled"}
+
+### 11. Только new, processing, completed
+GET {{base}}/api/v1/orders/{{id}}/history
+
+### 12. Пустой заказ даёт 400
+POST {{base}}/api/v1/orders
+Content-Type: application/json
+
+{"items":[]}
+
+### 13. Убедитесь, что такого ID нет. Ожидаем 404
+GET {{base}}/api/v1/orders/999999999
