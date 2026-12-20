@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"os"
 	"testing"
 	"time"
@@ -132,6 +133,69 @@ func openTestRepository(t *testing.T) *OrderRepository {
 	require.NoError(t, err)
 
 	return repository
+}
+
+func TestCreateRollback(t *testing.T) {
+	repository := openTestRepository(t)
+	ctx := t.Context()
+
+	input := sampleOrder()
+	input.History = append(input.History, order.StatusChange{
+		Status:    "invalid",
+		ChangedAt: input.CreatedAt.Add(time.Second),
+	})
+
+	_, err := repository.Create(ctx, input)
+	require.ErrorContains(t, err, "insert status history")
+
+	var count int
+	err = repository.db.GetContext(ctx, &count, `
+		SELECT
+			(SELECT COUNT(*) FROM orders) +
+			(SELECT COUNT(*) FROM order_items) +
+			(SELECT COUNT(*) FROM order_status_history)
+	`)
+	require.NoError(t, err)
+	require.Zero(t, count)
+}
+
+func TestUpdateStatusRollback(t *testing.T) {
+	repository := openTestRepository(t)
+	ctx := t.Context()
+
+	created, err := repository.Create(ctx, sampleOrder())
+	require.NoError(t, err)
+
+	//имитация сбоя записи истории после апдейта заказа
+	_, err = repository.db.ExecContext(ctx, `
+		ALTER TABLE order_status_history
+		ADD CONSTRAINT test_reject_processing
+		CHECK (status <> 'processing')
+	`)
+	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), operationTimeout)
+		defer cancel()
+
+		_, err := repository.db.ExecContext(ctx, `
+			ALTER TABLE order_status_history
+			DROP CONSTRAINT test_reject_processing
+		`)
+		require.NoError(t, err)
+	})
+
+	change := order.StatusChange{
+		Status:    order.StatusProcessing,
+		ChangedAt: created.CreatedAt.Add(time.Second),
+	}
+
+	_, err = repository.UpdateStatus(ctx, created.ID, order.StatusNew, change)
+	require.ErrorContains(t, err, "insert status history")
+
+	found, err := repository.GetByID(ctx, created.ID)
+	require.NoError(t, err)
+	requireOrderEqual(t, created, found)
 }
 
 func sampleOrder() order.Order {
