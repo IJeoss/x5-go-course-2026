@@ -2,6 +2,10 @@
 // @version 1.0
 // @description Сервис заказов с хранением
 // @BasePath /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Введите Bearer и JWT через пробел
 package main
 
 import (
@@ -15,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"example.com/order-service/internal/auth"
 	"example.com/order-service/internal/handler"
 	"example.com/order-service/internal/repository/postgres"
 	"example.com/order-service/internal/service"
@@ -36,6 +41,16 @@ func main() {
 
 func run(logger *slog.Logger) (runErr error) {
 	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
+
+	tokens, err := auth.NewTokenManager(cfg.jwtSecret, cfg.jwtTTL)
+	if err != nil {
+		return err
+	}
+
+	authenticator, err := auth.NewAuthenticator(cfg.authLogin, cfg.authPasswordHash, tokens)
 	if err != nil {
 		return err
 	}
@@ -64,7 +79,7 @@ func run(logger *slog.Logger) (runErr error) {
 	}
 
 	orderService := service.NewOrderServiceWithReceipts(repository, pool)
-	router := handler.NewRouter(orderService, logger)
+	router := handler.NewRouter(orderService, logger, authenticator, tokens)
 
 	server := &http.Server{Addr: cfg.address, Handler: router}
 

@@ -9,22 +9,64 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"example.com/order-service/internal/auth"
 	"example.com/order-service/internal/handler"
 	"example.com/order-service/internal/order"
 	"example.com/order-service/internal/repository/memory"
 	"example.com/order-service/internal/service"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/stretchr/testify/require"
 )
 
-const ordersPath = "/api/v1/orders"
+const (
+	ordersPath    = "/api/v1/orders"
+	testJWTSecret = "0123456789abcdef0123456789abcdef"
+)
 
-func newTestRouter() http.Handler {
+func newTestRouter(t *testing.T) http.Handler {
+	t.Helper()
+
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	repository := memory.NewOrderRepository()
 
-	return handler.NewRouter(service.NewOrderService(repository), logger)
+	tokens, err := auth.NewTokenManager(testJWTSecret, time.Minute)
+	require.NoError(t, err)
+
+	hash, err := bcrypt.GenerateFromPassword([]byte("test-password"), bcrypt.MinCost)
+	require.NoError(t, err)
+
+	authenticator, err := auth.NewAuthenticator("student", string(hash), tokens)
+	require.NoError(t, err)
+
+	return handler.NewRouter(
+		service.NewOrderService(repository),
+		logger,
+		authenticator,
+		tokens,
+	)
+}
+
+func newAuthorizedTestRouter(t *testing.T) http.Handler {
+	t.Helper()
+
+	router := newTestRouter(t)
+
+	response := performRequest(router, http.MethodPost, "/api/v1/auth/login",
+		`{"login":"student","password":"test-password"}`)
+
+	require.Equal(t, http.StatusOK, response.Code)
+
+	var session auth.Session
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &session))
+	require.NotEmpty(t, session.AccessToken)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+session.AccessToken)
+		router.ServeHTTP(w, r)
+	})
 }
 
 func performRequest(router http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -40,7 +82,7 @@ func performRequest(router http.Handler, method, path, body string) *httptest.Re
 }
 
 func TestOrderLifecycle(t *testing.T) {
-	router := newTestRouter()
+	router := newAuthorizedTestRouter(t)
 
 	response := performRequest(router, http.MethodGet, "/health", "")
 	require.Equal(t, http.StatusOK, response.Code)
@@ -101,7 +143,7 @@ func TestOrderLifecycle(t *testing.T) {
 }
 
 func TestOrderAPIErrors(t *testing.T) {
-	router := newTestRouter()
+	router := newAuthorizedTestRouter(t)
 
 	response := performRequest(router, http.MethodPost, ordersPath,
 		`{"items":[{"name":"Book","quantity":1,"price":100}]}`)

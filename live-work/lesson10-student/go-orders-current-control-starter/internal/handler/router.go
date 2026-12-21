@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	_ "example.com/order-service/docs"
+	"example.com/order-service/internal/auth"
 	"example.com/order-service/internal/order"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -29,21 +30,27 @@ type Handler struct {
 	logger  *slog.Logger
 }
 
-func NewRouter(service OrderService, logger *slog.Logger) http.Handler {
+func NewRouter(service OrderService, logger *slog.Logger, authenticator *auth.Authenticator, tokens *auth.TokenManager) http.Handler {
 	h := &Handler{service: service, logger: logger}
+
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(requestLoggingMiddleware(logger))
 	router.Use(recoveryMiddleware(logger))
 
 	router.Get("/health", h.health)
+	router.Post("/api/v1/auth/login", loginHandler(authenticator, logger))
+
 	router.Route("/api/v1/orders", func(r chi.Router) {
+		r.Use(authMiddleware(tokens))
+
 		r.Post("/", h.create)
 		r.Get("/", h.list)
 		r.Get("/{id}", h.getByID)
 		r.Patch("/{id}/status", h.updateStatus)
 		r.Get("/{id}/history", h.history)
 	})
+
 	router.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("/swagger/doc.json")))
 
 	return router
@@ -71,6 +78,8 @@ func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 // @Failure 400 {object} errorResponse
 // @Failure 500 {object} errorResponse
 // @Router /api/v1/orders [post]
+// @Security BearerAuth
+// @Failure 401 {object} errorResponse
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var input order.CreateOrderInput
 	if !readJSON(w, r, &input) {
@@ -94,6 +103,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {array} order.Order
 // @Failure 500 {object} errorResponse
 // @Router /api/v1/orders [get]
+// @Security BearerAuth
+// @Failure 401 {object} errorResponse
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	values, err := h.service.List(r.Context())
 	if err != nil {
@@ -113,6 +124,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} errorResponse
 // @Failure 500 {object} errorResponse
 // @Router /api/v1/orders/{id} [get]
+// @Security BearerAuth
+// @Failure 401 {object} errorResponse
 func (h *Handler) getByID(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
@@ -140,6 +153,8 @@ func (h *Handler) getByID(w http.ResponseWriter, r *http.Request) {
 // @Failure 409 {object} errorResponse
 // @Failure 500 {object} errorResponse
 // @Router /api/v1/orders/{id}/status [patch]
+// @Security BearerAuth
+// @Failure 401 {object} errorResponse
 func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
@@ -170,6 +185,8 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} errorResponse
 // @Failure 500 {object} errorResponse
 // @Router /api/v1/orders/{id}/history [get]
+// @Security BearerAuth
+// @Failure 401 {object} errorResponse
 func (h *Handler) history(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {

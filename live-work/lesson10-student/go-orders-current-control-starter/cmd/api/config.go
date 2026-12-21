@@ -9,11 +9,15 @@ import (
 )
 
 type config struct {
-	databaseURL     string
-	address         string
-	workers         int
-	queueSize       int
-	shutdownTimeout time.Duration
+	databaseURL      string
+	address          string
+	workers          int
+	queueSize        int
+	shutdownTimeout  time.Duration
+	jwtSecret        string
+	jwtTTL           time.Duration
+	authLogin        string
+	authPasswordHash string
 }
 
 func loadConfig() (config, error) {
@@ -37,12 +41,21 @@ func loadConfig() (config, error) {
 		return config{}, errors.New("SHUTDOWN_TIMEOUT must be a positive duration")
 	}
 
+	jwtTTL, err := time.ParseDuration(envOrDefault("JWT_TTL", "15m"))
+	if err != nil || jwtTTL <= 0 {
+		return config{}, errors.New("JWT_TTL must be a positive duration")
+	}
+
 	return config{
-		databaseURL:     dsn,
-		address:         envOrDefault("HTTP_ADDR", ":8080"),
-		workers:         workers,
-		queueSize:       queueSize,
-		shutdownTimeout: timeout,
+		databaseURL:      dsn,
+		address:          envOrDefault("HTTP_ADDR", ":8080"),
+		workers:          workers,
+		queueSize:        queueSize,
+		shutdownTimeout:  timeout,
+		jwtSecret:        os.Getenv("JWT_SECRET"),
+		jwtTTL:           jwtTTL,
+		authLogin:        os.Getenv("AUTH_LOGIN"),
+		authPasswordHash: os.Getenv("AUTH_PASSWORD_HASH"),
 	}, nil
 }
 
