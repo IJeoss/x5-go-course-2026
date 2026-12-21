@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+.idea
+.vscode
+**/.DS_Store
+
+bin/
+dist/
+build/
+coverage/
+*.out
+*.test
+*.log
+
+compose*.yaml
+compose*.yml
