@@ -136,7 +136,7 @@ func TestProcessTimeout(t *testing.T) {
 	}
 }
 
-// отменяем контекст при чтении данных
+// при чтении данных - отмена
 type cancelReader struct {
 	source io.Reader
 	cancel context.CancelFunc
@@ -199,7 +199,7 @@ func TestProcessNoLeak(t *testing.T) {
 	timer := time.NewTimer(3 * time.Second)
 	defer timer.Stop()
 
-	//все воркеры заняты, первый результат уже собран
+	//все воркеры заняты, первый рез собран
 	for range workers {
 		select {
 		case <-started:
