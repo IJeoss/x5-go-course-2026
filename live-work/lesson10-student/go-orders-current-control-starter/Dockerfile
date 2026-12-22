@@ -31,7 +31,7 @@ FROM base AS runtime
 
 COPY --from=build /out/order-service /usr/local/bin/order-service
 
-EXPOSE 8080
+EXPOSE 8080 9090
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 CMD wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1
 

@@ -13,17 +13,22 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	ordersv1 "example.com/order-service/gen/orders/v1"
 	"example.com/order-service/internal/auth"
+	"example.com/order-service/internal/grpcapi"
 	"example.com/order-service/internal/handler"
 	"example.com/order-service/internal/repository/postgres"
 	"example.com/order-service/internal/service"
 	"example.com/order-service/internal/worker"
+
+	"google.golang.org/grpc"
 )
 
 const receiptDelay = time.Second
@@ -69,7 +74,19 @@ func run(logger *slog.Logger) (runErr error) {
 		}
 	}()
 
-	//воркеры работают до завершения http-запросов
+	httpListener, err := net.Listen("tcp", cfg.address)
+	if err != nil {
+		return fmt.Errorf("listen HTTP: %w", err)
+	}
+	defer httpListener.Close()
+
+	grpcListener, err := net.Listen("tcp", cfg.grpcAddress)
+	if err != nil {
+		return fmt.Errorf("listen gRPC: %w", err)
+	}
+	defer grpcListener.Close()
+
+	//воркеры работают до завершения входящих запросов
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	defer stopWorkers()
 
@@ -81,49 +98,90 @@ func run(logger *slog.Logger) (runErr error) {
 	orderService := service.NewOrderServiceWithReceipts(repository, pool)
 	router := handler.NewRouter(orderService, logger, authenticator, tokens)
 
-	server := &http.Server{Addr: cfg.address, Handler: router}
+	httpServer := &http.Server{Addr: cfg.address, Handler: router}
+	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(grpcapi.UnaryAuth(tokens)))
 
-	shutdownDone := make(chan error, 1)
+	ordersv1.RegisterOrderServiceServer(grpcServer, grpcapi.NewServer(orderService, logger))
+
+	serveDone := make(chan error, 2)
 
 	go func() {
-		<-ctx.Done()
+		logger.Info("starting HTTP server", slog.String("address", cfg.address))
 
-		logger.Info("shutdown started")
+		err := httpServer.Serve(httpListener)
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
+		}
+		if err != nil {
+			err = fmt.Errorf("serve HTTP: %w", err)
+		}
 
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.shutdownTimeout)
-		defer cancel()
-
-		shutdownDone <- shutdown(shutdownCtx, server, pool, stopWorkers)
+		serveDone <- err
 	}()
 
-	logger.Info("starting HTTP server",
-		slog.String("address", cfg.address),
-		slog.Int("workers", cfg.workers),
-		slog.Int("queue_size", cfg.queueSize),
-	)
+	go func() {
+		logger.Info("starting gRPC server", slog.String("address", cfg.grpcAddress))
 
-	serveErr := server.ListenAndServe()
-	stopSignals()
+		err := grpcServer.Serve(grpcListener)
+		if errors.Is(err, grpc.ErrServerStopped) {
+			err = nil
+		}
+		if err != nil {
+			err = fmt.Errorf("serve gRPC: %w", err)
+		}
 
-	shutdownErr := <-shutdownDone
+		serveDone <- err
+	}()
 
-	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-		return errors.Join(fmt.Errorf("serve HTTP: %w", serveErr), shutdownErr)
-	}
-
-	return shutdownErr
-}
-
-func shutdown(ctx context.Context, server *http.Server, pool *worker.Pool, stopWorkers context.CancelFunc) error {
+	remaining := 2
 	var result error
 
-	if err := server.Shutdown(ctx); err != nil {
+	select {
+	case <-ctx.Done():
+	case result = <-serveDone:
+		remaining--
+	}
+
+	stopSignals()
+	logger.Info("shutdown started")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.shutdownTimeout)
+	defer cancel()
+
+	result = errors.Join(result, shutdown(shutdownCtx, httpServer, grpcServer, pool, stopWorkers))
+
+	for range remaining {
+		result = errors.Join(result, <-serveDone)
+	}
+
+	return result
+}
+
+func shutdown(ctx context.Context, httpServer *http.Server, grpcServer *grpc.Server, pool *worker.Pool, stopWorkers context.CancelFunc) error {
+	var result error
+
+	grpcDone := make(chan struct{})
+
+	go func() {
+		grpcServer.GracefulStop()
+		close(grpcDone)
+	}()
+
+	if err := httpServer.Shutdown(ctx); err != nil {
 		result = fmt.Errorf("shutdown HTTP: %w", err)
 
 		//закрываем соединения при истечении таймаута
-		if err := server.Close(); err != nil {
+		if err := httpServer.Close(); err != nil {
 			result = errors.Join(result, fmt.Errorf("close HTTP: %w", err))
 		}
+	}
+
+	select {
+	case <-grpcDone:
+	case <-ctx.Done():
+		grpcServer.Stop()
+		<-grpcDone
+		result = errors.Join(result, fmt.Errorf("shutdown gRPC: %w", ctx.Err()))
 	}
 
 	stopWorkers()

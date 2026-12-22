@@ -18,6 +18,7 @@ type config struct {
 	jwtTTL           time.Duration
 	authLogin        string
 	authPasswordHash string
+	grpcAddress      string
 }
 
 func loadConfig() (config, error) {
@@ -56,6 +57,7 @@ func loadConfig() (config, error) {
 		jwtTTL:           jwtTTL,
 		authLogin:        os.Getenv("AUTH_LOGIN"),
 		authPasswordHash: os.Getenv("AUTH_PASSWORD_HASH"),
+		grpcAddress:      envOrDefault("GRPC_ADDRESS", ":9090"),
 	}, nil
 }
 
