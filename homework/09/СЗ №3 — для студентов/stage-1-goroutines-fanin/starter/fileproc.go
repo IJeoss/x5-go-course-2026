@@ -82,6 +82,25 @@ func Process(paths []string, workers int) []Stat {
 	return stats
 }
 
+// ProcessMutex собирает статистику в общий слайс под мьютексом
+func ProcessMutex(paths []string, workers int) []Stat {
+	if len(paths) == 0 {
+		return nil
+	}
+
+	var mu sync.Mutex
+	stats := make([]Stat, 0, len(paths))
+
+	runWorkers(paths, workers, func(stat Stat) {
+		mu.Lock()
+		stats = append(stats, stat)
+		mu.Unlock()
+	})
+
+	sortStats(stats)
+	return stats
+}
+
 func runWorkers(paths []string, workers int, collect func(Stat)) {
 	workers = max(1, workers)
 	jobs := make(chan string)
