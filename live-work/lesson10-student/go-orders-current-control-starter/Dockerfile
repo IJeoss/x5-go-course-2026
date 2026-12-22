@@ -1,4 +1,4 @@
-FROM golang:1.25-alpine AS build
+FROM golang:1.27.5-alpine AS build
 
 WORKDIR /src
 
@@ -10,7 +10,7 @@ COPY . .
 RUN go test ./...
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/order-service ./cmd/api
 
-FROM golang:1.25-alpine AS goose-build
+FROM golang:1.27.5-alpine AS goose-build
 
 RUN CGO_ENABLED=0 GOBIN=/out go install github.com/pressly/goose/v3/cmd/goose@v3.24.1
 
