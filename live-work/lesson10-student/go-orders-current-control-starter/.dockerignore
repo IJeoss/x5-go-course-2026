@@ -15,3 +15,5 @@ coverage/
 
 compose*.yaml
 compose*.yml
+http-client.private.env.json
+.DS_Store

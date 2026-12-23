@@ -31,7 +31,6 @@ func Start(ctx context.Context, workers, queueSize int, process func(context.Con
 		}(id)
 	}
 
-	//ожидая конца всех воркеров
 	go func() {
 		wg.Wait()
 		close(pool.stopped)

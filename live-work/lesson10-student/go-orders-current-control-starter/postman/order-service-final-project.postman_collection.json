@@ -1,4 +1,14 @@
 {
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
   "info": {
     "_postman_id": "376dd5de-a891-47df-9946-d7db61b3b97c",
     "name": "Order Service — итоговый проект",
@@ -25,6 +35,9 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [
               {
@@ -61,6 +74,9 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [
               {
@@ -80,6 +96,77 @@
             },
             "description": "Проверяет доступность Swagger UI. Если в проекте используется другой путь, измените URL этого запроса."
           },
+          "response": []
+        },
+        {
+          "name": "Запрос без токена → 401",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{base_url}}/api/v1/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 без авторизации\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Получить JWT",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"login\":\"{{auth_login}}\",\"password\":\"{{auth_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"access_token\", \"\");",
+                  "const body = pm.response.json();",
+                  "pm.test(\"200 и токен Bearer\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.access_token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(body.token_type).to.eql(\"Bearer\");",
+                  "});",
+                  "if (pm.response.code === 200 && body.access_token) {",
+                  "    pm.environment.set(\"access_token\", body.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
           "response": []
         }
       ]

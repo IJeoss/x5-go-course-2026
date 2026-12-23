@@ -25,7 +25,7 @@ func Open(ctx context.Context, dsn string) (*OrderRepository, error) {
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(30 * time.Minute)
 
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
 
 	if err := db.PingContext(ctx); err != nil {

@@ -50,7 +50,7 @@ func (s *OrderService) Create(ctx context.Context, input order.CreateOrderInput)
 		total += subtotal
 	}
 
-	now := time.Now()
+	now := time.Now().UTC()
 	value := order.Order{Items: input.Items, TotalPrice: total, Status: order.StatusNew, CreatedAt: now, History: []order.StatusChange{{Status: order.StatusNew, ChangedAt: now}}}
 	created, err := s.repository.Create(ctx, value)
 	if err != nil {
